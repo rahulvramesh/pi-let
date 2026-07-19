@@ -11,6 +11,7 @@
   ],
   "license": "MIT",
   "files": [
+    "index.ts",
     "src",
     "docs",
     "README.md",
@@ -23,7 +24,7 @@
   },
   "pi": {
     "extensions": [
-      "./src/index.ts"
+      "./index.ts"
     ]
   },
   "peerDependencies": {
