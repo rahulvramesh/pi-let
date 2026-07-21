@@ -1,10 +1,41 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { validateGoalContract } from "./contract.js";
 import type { GoalManager } from "./goal-manager.js";
 import { evaluateCompletion, type CompletionEvidence, type JudgeRunOptions } from "./judge.js";
 import type { GoalVerdict } from "./state.js";
 import { runVerification, verificationFailureVerdict } from "./verifier.js";
+
+const GoalSetParameters = Type.Object(
+  {
+    objective: Type.String({
+      minLength: 1,
+      maxLength: 8_000,
+      description: "The persistent goal's objective",
+    }),
+    criteria: Type.Optional(
+      Type.Array(Type.String({ minLength: 1, maxLength: 2_000 }), {
+        minItems: 1,
+        maxItems: 100,
+        description: "Completion criteria; defaults to the objective",
+      }),
+    ),
+    constraints: Type.Optional(
+      Type.Array(Type.String({ minLength: 1, maxLength: 2_000 }), {
+        maxItems: 100,
+        description: "Mandatory constraints",
+      }),
+    ),
+    maxIterations: Type.Optional(
+      Type.Integer({ minimum: 1, maximum: 10_000, description: "Settled worker-run limit; defaults to 20" }),
+    ),
+    tokenBudget: Type.Optional(
+      Type.Integer({ minimum: 1, maximum: 1_000_000_000, description: "Optional cumulative worker token limit" }),
+    ),
+  },
+  { additionalProperties: false },
+);
 
 const GoalCompleteParameters = Type.Object(
   {
@@ -35,6 +66,8 @@ const GoalBlockedParameters = Type.Object(
 
 export interface GoalToolDetails {
   status: string;
+  goalId?: string;
+  revision?: number;
   verdict?: GoalVerdict;
   verificationPassed?: boolean;
   consecutiveBlockerIterations?: number;
@@ -180,6 +213,52 @@ export function registerGoalTools(
   manager: GoalManager,
   options: RegisterGoalToolsOptions = {},
 ): void {
+  pi.registerTool({
+    name: "goal_set",
+    label: "Goal Set",
+    description:
+      "Create or replace the persistent pi-let goal only when the user's current message explicitly asks to set, create, or save something as a goal. Do not infer goal intent from an ordinary task request.",
+    promptSnippet: "Set a persistent autonomous goal when the user explicitly requests goal creation",
+    promptGuidelines: [
+      "Call goal_set only when the user's current message explicitly asks to set, create, or save something as a persistent goal (for example, ‘set this as goal’); never infer goal intent from an ordinary task request.",
+      "Do not call goal_set merely because a task is complex, multi-step, or phrased as an instruction.",
+    ],
+    parameters: GoalSetParameters,
+    executionMode: "sequential",
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const contract = validateGoalContract({
+        objective: params.objective,
+        ...(params.criteria === undefined ? {} : { criteria: params.criteria }),
+        ...(params.constraints === undefined ? {} : { constraints: params.constraints }),
+        // Verification commands remain user-approved configuration and cannot be introduced by the model.
+        verification: [],
+      });
+      const state = manager.create(
+        contract,
+        {
+          maxIterations: params.maxIterations ?? 20,
+          ...(params.tokenBudget === undefined ? {} : { tokenBudget: params.tokenBudget }),
+        },
+        ctx,
+        { abortCurrentRun: false },
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Persistent goal set and active: ${state.contract.objective}\nGoal id: ${state.goalId}\nCriteria: ${state.contract.criteria.length}; iteration budget: ${state.maxIterations}. Continue working toward it now; use goal_get for the full contract.`,
+          },
+        ],
+        details: { status: state.status, goalId: state.goalId, revision: state.revision } satisfies GoalToolDetails,
+      };
+    },
+    renderResult(result, _options, theme) {
+      const details = result.details as GoalToolDetails | undefined;
+      const text = result.content.find((block) => block.type === "text");
+      return new Text(theme.fg("success", text?.type === "text" ? text.text : "Goal set"), 0, 0);
+    },
+  });
+
   pi.registerTool({
     name: "goal_get",
     label: "Goal Get",

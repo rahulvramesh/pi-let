@@ -36,6 +36,12 @@ interface GoalContract {
 
 Errors are reported through the UI where available, as text in print mode, and do not mutate state. Command-name collisions are detected at restore time; Pi may suffix colliding extension commands numerically.
 
+## LLM-driven creation with `goal_set`
+
+The `goal_set` tool is available so the LLM can create or replace a goal when—and only when—the user's current message explicitly asks to set, create, or save something as a persistent goal. Phrases such as “set this as goal” qualify; an ordinary task request does not, even when it is complex or multi-step.
+
+The tool accepts `objective`, optional `criteria` and `constraints`, optional `maxIterations` (default 20), and optional `tokenBudget`. Criteria default to the objective. It cannot add verification steps, because verifier commands must remain user-approved configuration. The run that invokes `goal_set` is not aborted and becomes the first goal run.
+
 ## Creation options
 
 | Option | Meaning |

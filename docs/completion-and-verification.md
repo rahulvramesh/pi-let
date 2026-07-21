@@ -2,6 +2,10 @@
 
 ## Worker tools
 
+### `goal_set`
+
+Creates or replaces the persistent branch goal only when the user's current message explicitly requests goal creation. Its contract fields are the objective, optional criteria and constraints, and optional iteration/token budgets. It never accepts verifier definitions, preventing model-generated commands from becoming approved verification steps. Because a tool executes inside an agent run, setting the goal does not abort that run; settlement accounts it as the first goal iteration and may queue the next continuation.
+
 ### `goal_get`
 
 Returns a cloned active state (or no-goal message), including contract, status, budgets, token counts, verification results, verdict, and blocker data. Use it whenever the active contract or audit gaps are unclear.

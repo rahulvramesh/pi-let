@@ -32,6 +32,8 @@ The shortest form makes the objective its sole initial criterion and uses the de
 
 Creation immediately replaces any goal on the current branch, persists the new state, and schedules one hidden follow-up worker turn if Pi is idle and has no pending messages. It does not open an interview or dialog.
 
+You can also use explicit natural language such as “set fixing the flaky integration test as a goal.” The LLM then calls `goal_set`; it must not infer goal intent from an ordinary task request. This tool supports criteria, constraints, and iteration/token budgets, but not verifier commands, which remain user-approved configuration.
+
 For a precise, non-interactive contract:
 
 ```text

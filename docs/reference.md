@@ -6,6 +6,10 @@ The default export is the Pi extension initializer. `src/index.ts` also exports 
 
 Useful functions include `parseGoalCreation`, `validateGoalContract`, `parseVerificationCommand`, `tokenizeShellLike`, `evaluateCompletion`, `parseJudgeVerdict`, `runVerification`, `runVerificationStep`, `truncateVerifierOutput`, `verificationFailureVerdict`, `createGoalState`, `createRuntimeState`, `resetRunState`, `totalGoalTokens`, `calculateProgress`, and `toolSignature`.
 
+## LLM tools
+
+`goal_set` creates or replaces a persistent goal only for an explicit goal-setting request in the user's current message. Its parameters are `objective`, optional `criteria`, optional `constraints`, optional `maxIterations` (1–10,000), and optional `tokenBudget` (1–1,000,000,000). It does not expose verifier configuration. `goal_get`, `goal_complete`, and `goal_blocked` inspect, audit, and block active work respectively.
+
 ## Persistent state
 
 `GoalState` has schema version `1` and includes:

@@ -36,6 +36,11 @@ export interface GoalManagerOptions {
   clearTimer?: (handle: ReturnType<typeof setTimeout>) => void;
 }
 
+export interface GoalCreationBehavior {
+  /** Commands abort in-flight work; goal_set must finish inside the run that invoked it. */
+  abortCurrentRun?: boolean;
+}
+
 export class GoalManager {
   private goal: GoalState | null = null;
   readonly runtime: RuntimeState = createRuntimeState();
@@ -121,9 +126,10 @@ export class GoalManager {
     contract: GoalContract,
     options: { maxIterations: number; tokenBudget?: number },
     ctx: ExtensionContext,
+    behavior: GoalCreationBehavior = {},
   ): GoalState {
     this.setContext(ctx);
-    if (!ctx.isIdle()) ctx.abort();
+    if (behavior.abortCurrentRun !== false && !ctx.isIdle()) ctx.abort();
     this.invalidateRuntime();
     const state = createGoalState(contract, {
       maxIterations: options.maxIterations,

@@ -56,6 +56,8 @@ The project must be trusted before Pi loads project-local extensions or `pi-let`
 
 A plain objective is also its initial completion criterion; the worker cannot silently weaken it.
 
+When a user explicitly says to set, create, or save something as a goal (for example, “set this as goal”), the LLM can call `goal_set` instead of requiring a slash command. Ordinary task requests must not be inferred as goal requests.
+
 ### Non-interactive creation
 
 ```bash
@@ -123,6 +125,14 @@ Quotes are parsed only to split the `/goal` arguments. At execution, verifiers u
 Verifier `cwd` is optional and must resolve inside the project root. Symlink escapes and absolute paths are rejected.
 
 ## Worker tools
+
+### `goal_set`
+
+Creates or replaces the branch goal only in response to explicit goal-setting language in the user's current message. It accepts an objective, optional completion criteria and constraints, a settled-iteration limit, and an optional token budget. Omitted criteria default to the objective.
+
+`goal_set` deliberately cannot configure verification commands: model-generated commands are not user-approved verifiers. Add approved verifiers with `/goal` creation options or `/goal edit`.
+
+The invoking model run is not aborted. It becomes the first active goal run, and normal `agent_settled` scheduling continues autonomous work.
 
 ### `goal_get`
 

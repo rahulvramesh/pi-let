@@ -60,6 +60,53 @@ describe("Pi lifecycle integration", () => {
     expect(snapshots.at(-1)?.state?.cumulativeInputTokens).toBe(10);
   });
 
+  it("lets the model set a goal without aborting the tool's current run", async () => {
+    const h = createFakePiHarness();
+    piLetExtension(h.pi);
+    const ctx = h.makeContext();
+    await h.emit("session_start", { type: "session_start", reason: "startup" }, ctx);
+    await h.emit("agent_start", { type: "agent_start" }, ctx);
+    h.idle = false;
+
+    const tool = h.tools.get("goal_set");
+    expect(tool.description).toContain("explicitly asks");
+    expect(tool.promptGuidelines.join(" ")).toContain("never infer goal intent");
+    const result = await tool.execute(
+      "goal-set-1",
+      {
+        objective: "Implement dynamic goal creation",
+        criteria: ["goal_set creates a persistent branch goal"],
+        constraints: ["Do not abort the invoking run"],
+        maxIterations: 7,
+      },
+      undefined,
+      undefined,
+      ctx,
+    );
+
+    expect(h.idle).toBe(false);
+    expect(result.details).toMatchObject({ status: "active", revision: 1 });
+    expect(h.sent).toHaveLength(0);
+    const getResult = await h.tools.get("goal_get").execute("goal-get-1", {}, undefined, undefined, ctx);
+    const state = JSON.parse(getResult.content[0].text);
+    expect(state).toMatchObject({
+      status: "active",
+      maxIterations: 7,
+      contract: {
+        objective: "Implement dynamic goal creation",
+        criteria: ["goal_set creates a persistent branch goal"],
+        constraints: ["Do not abort the invoking run"],
+        verification: [],
+      },
+    });
+
+    h.idle = true;
+    await h.emit("turn_end", { type: "turn_end", turnIndex: 0, message: assistant(), toolResults: [] }, ctx);
+    await h.emit("agent_settled", { type: "agent_settled" }, ctx);
+    await flushMicrotasks();
+    expect(h.sent).toHaveLength(1);
+  });
+
   it("injects the contract without replacing Pi's system prompt", async () => {
     const h = createFakePiHarness();
     piLetExtension(h.pi);
