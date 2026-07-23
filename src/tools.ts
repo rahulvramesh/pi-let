@@ -253,7 +253,7 @@ export function registerGoalTools(
   pi.registerTool({
     name: "goal_get",
     label: "Goal Get",
-    description: "Return the active pi-let goal contract, status, and latest completion audit."
+    description: "Return the active pi-let goal contract, status, and latest completion audit.",
     promptSnippet: "Inspect the current persistent goal contract and audit state",
     promptGuidelines: ["Use goal_get when the active pi-let goal or latest audit gaps are unclear."],
     parameters: Type.Object({}, { additionalProperties: false }),
