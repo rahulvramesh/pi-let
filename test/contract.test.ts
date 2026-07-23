@@ -9,10 +9,10 @@ import {
 describe("goal contract parsing", () => {
   it("parses a non-interactive goal with approved verifiers", () => {
     const parsed = parseGoalCreation(
-      `--turns 25 --tokens 50000 --criterion "tests pass" --constraint "do not change API" --verify "npm test -- auth" --verify-exit 0 --verify-cwd test "Migrate auth safely"`,
+      `--criterion "tests pass" --constraint "do not change API" --verify "npm test -- auth" --verify-exit 0 --verify-cwd test "Migrate auth safely"`,
     );
-    expect(parsed.maxIterations).toBe(25);
-    expect(parsed.tokenBudget).toBe(50_000);
+    expect(parsed).not.toHaveProperty("maxIterations");
+    expect(parsed).not.toHaveProperty("tokenBudget");
     expect(parsed.contract).toEqual({
       objective: "Migrate auth safely",
       criteria: ["tests pass"],

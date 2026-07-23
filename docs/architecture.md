@@ -22,23 +22,23 @@ There is intentionally no `agent_end` scheduler. Duplicate settled callbacks, re
 
 ## Scheduler order
 
-At `agent_settled`, the scheduler defers work once via its queue, confirms the same goal id/revision/generation remains active, finalizes exactly one iteration, and persists it. It then stops at iteration limit, token budget, or repeated-no-progress limit. Only after those checks does it require `ctx.isIdle()` and no pending messages. Pending user messages, retry work, compaction retries, and other extensions win; their later settled event may continue the goal.
+At `agent_settled`, the scheduler defers work once via its queue, confirms the same goal id/revision/generation remains active, finalizes exactly one iteration, and persists it. There is no iteration, token, or no-progress limit. It continues until the goal is completed, explicitly blocked, paused, archived, or encounters an evaluator error. Only then does it require `ctx.isIdle()` and no pending messages. Pending user messages, retry work, compaction retries, and other extensions win; their later settled event may continue the goal.
 
 Initial scheduling follows the same idle/pending/latch checks but does not consume an iteration. Continuations are hidden custom messages sent as `followUp` with `triggerTurn: true`.
 
 ## Progress and limits
 
-The default is 20 settled iterations and three materially repeated cycles. Each iteration adds run input/output tokens to cumulative totals. Progress combines sorted tool signatures, verification outcome tuples, judge decision/gaps, and a normalized final response. Numeric values are normalized to `#`; near-identical responses use word-set Jaccard similarity of at least 0.9 when evidence is unchanged. Three consecutive no-progress cycles transition to `blocked`.
+Goals run for an unbounded number of settled iterations. Each iteration adds run input/output tokens to cumulative totals for observability. Progress combines sorted tool signatures, verification outcome tuples, judge decision/gaps, and a normalized final response. Numeric values are normalized to `#`; near-identical responses use word-set Jaccard similarity of at least 0.9 when evidence is unchanged. No-progress data is retained for diagnostics but does not stop the goal.
 
-A new material cycle clears a non-run blocker. `/goal resume` resets no-progress tracking and clears a blocker. Limits are tested after accounting the settled run, so a budget of one allows exactly one settled run.
+A new material cycle clears a non-run blocker. `/goal resume` resets no-progress tracking and clears a blocker. Iteration and token usage are accounted after each settled run for observability.
 
 ## Statuses and blockers
 
 - `active`: autonomous scheduling is permitted.
 - `paused`: user pause, safe restoration, or inability to send a continuation.
 - `complete`: only an approved judge decision can reach it.
-- `blocked`: a confirmed external blocker, a judge blocker, or repeated no-progress limit.
-- `budget_limited`: iteration or token total reached.
+- `archived`: explicitly archived by the user; cannot resume.
+- `blocked`: a confirmed external blocker or a judge blocker.
 - `evaluator_error`: verifier, authentication, network, cancellation, malformed judge output, or other evaluator failure; it fails closed.
 
 `goal_blocked` fingerprints normalized reason plus required action. Repeated claims in a single worker run do not advance the count. A required user action blocks immediately; otherwise the same fingerprint must recur across three runs.

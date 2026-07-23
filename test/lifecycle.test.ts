@@ -77,7 +77,6 @@ describe("Pi lifecycle integration", () => {
         objective: "Implement dynamic goal creation",
         criteria: ["goal_set creates a persistent branch goal"],
         constraints: ["Do not abort the invoking run"],
-        maxIterations: 7,
       },
       undefined,
       undefined,
@@ -91,7 +90,6 @@ describe("Pi lifecycle integration", () => {
     const state = JSON.parse(getResult.content[0].text);
     expect(state).toMatchObject({
       status: "active",
-      maxIterations: 7,
       contract: {
         objective: "Implement dynamic goal creation",
         criteria: ["goal_set creates a persistent branch goal"],

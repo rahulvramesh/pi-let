@@ -27,12 +27,6 @@ const GoalSetParameters = Type.Object(
         description: "Mandatory constraints",
       }),
     ),
-    maxIterations: Type.Optional(
-      Type.Integer({ minimum: 1, maximum: 10_000, description: "Settled worker-run limit; defaults to 20" }),
-    ),
-    tokenBudget: Type.Optional(
-      Type.Integer({ minimum: 1, maximum: 1_000_000_000, description: "Optional cumulative worker token limit" }),
-    ),
   },
   { additionalProperties: false },
 );
@@ -235,10 +229,7 @@ export function registerGoalTools(
       });
       const state = manager.create(
         contract,
-        {
-          maxIterations: params.maxIterations ?? 20,
-          ...(params.tokenBudget === undefined ? {} : { tokenBudget: params.tokenBudget }),
-        },
+        {},
         ctx,
         { abortCurrentRun: false },
       );
@@ -246,7 +237,7 @@ export function registerGoalTools(
         content: [
           {
             type: "text",
-            text: `Persistent goal set and active: ${state.contract.objective}\nGoal id: ${state.goalId}\nCriteria: ${state.contract.criteria.length}; iteration budget: ${state.maxIterations}. Continue working toward it now; use goal_get for the full contract.`,
+            text: `Persistent goal set and active: ${state.contract.objective}\nGoal id: ${state.goalId}\nCriteria: ${state.contract.criteria.length}; no iteration or token budget. Continue working toward it now; use goal_get for the full contract.`,
           },
         ],
         details: { status: state.status, goalId: state.goalId, revision: state.revision } satisfies GoalToolDetails,
@@ -262,9 +253,9 @@ export function registerGoalTools(
   pi.registerTool({
     name: "goal_get",
     label: "Goal Get",
-    description: "Return the active pi-let goal contract, limits, status, and latest completion audit.",
+    description: "Return the active pi-let goal contract, status, and latest completion audit."
     promptSnippet: "Inspect the current persistent goal contract and audit state",
-    promptGuidelines: ["Use goal_get when the active pi-let goal, budget, or latest audit gaps are unclear."],
+    promptGuidelines: ["Use goal_get when the active pi-let goal or latest audit gaps are unclear."],
     parameters: Type.Object({}, { additionalProperties: false }),
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
       manager.setContext(ctx);

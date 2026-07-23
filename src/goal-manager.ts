@@ -124,18 +124,16 @@ export class GoalManager {
 
   create(
     contract: GoalContract,
-    options: { maxIterations: number; tokenBudget?: number },
+    options: { maxIterations?: number; tokenBudget?: number },
     ctx: ExtensionContext,
     behavior: GoalCreationBehavior = {},
   ): GoalState {
     this.setContext(ctx);
     if (behavior.abortCurrentRun !== false && !ctx.isIdle()) ctx.abort();
     this.invalidateRuntime();
-    const state = createGoalState(contract, {
-      maxIterations: options.maxIterations,
-      ...(options.tokenBudget === undefined ? {} : { tokenBudget: options.tokenBudget }),
-      now: this.now(),
-    });
+    // Legacy budget options are accepted for persisted/API compatibility but
+    // deliberately ignored: goals are not time- or token-limited.
+    const state = createGoalState(contract, { now: this.now() });
     this.setAndPersist("created", state);
     return cloneGoalState(state);
   }
@@ -154,14 +152,14 @@ export class GoalManager {
 
   pause(ctx: ExtensionContext, reason = "Paused by user"): void {
     this.setContext(ctx);
-    if (!this.goal || this.goal.status === "complete") return;
+    if (!this.goal || this.goal.status === "complete" || this.goal.status === "archived") return;
     if (!ctx.isIdle()) ctx.abort();
     this.transition("paused", reason, "paused");
   }
 
   async resume(ctx: ExtensionContext): Promise<boolean> {
     this.setContext(ctx);
-    if (!this.goal || this.goal.status === "complete") return false;
+    if (!this.goal || this.goal.status === "complete" || this.goal.status === "archived") return false;
     this.invalidateRuntime();
     const state = cloneGoalState(this.goal);
     state.status = "active";
@@ -226,24 +224,6 @@ export class GoalManager {
     this.setAndPersist("updated", state, "Goal contract edited");
   }
 
-  updateBudget(maxIterations: number, ctx: ExtensionContext): void {
-    this.setContext(ctx);
-    if (!this.goal) throw new Error("No goal exists on the current branch");
-    this.invalidateRuntime();
-    const state = cloneGoalState(this.goal);
-    state.maxIterations = maxIterations;
-    state.revision += 1;
-    state.updatedAt = this.now();
-    if (state.iterationCount >= maxIterations && state.status === "active") {
-      state.status = "budget_limited";
-      state.statusReason = `Iteration budget reached (${state.iterationCount}/${maxIterations})`;
-    } else if (state.status === "budget_limited" && maxIterations > state.iterationCount) {
-      state.status = "paused";
-      state.statusReason = "Budget increased; run /goal resume to continue";
-    }
-    this.setAndPersist("updated", state, `Iteration budget set to ${maxIterations}`);
-  }
-
   updateJudge(judge: GoalState["judge"], ctx: ExtensionContext): void {
     this.setContext(ctx);
     if (!this.goal) throw new Error("No goal exists on the current branch");
@@ -282,6 +262,13 @@ export class GoalManager {
 
   complete(reason: string): void {
     this.transition("complete", reason, "complete");
+  }
+
+  archive(ctx: ExtensionContext, reason = "Archived by user"): void {
+    this.setContext(ctx);
+    if (!this.goal || this.goal.status === "archived") return;
+    if (!ctx.isIdle()) ctx.abort();
+    this.transition("archived", reason, "archived");
   }
 
   evaluatorError(reason: string): void {
@@ -349,9 +336,11 @@ export class GoalManager {
             ? "blocked"
             : status === "complete"
               ? "complete"
-              : "paused");
+              : status === "archived"
+                ? "archived"
+                : "paused");
     this.setAndPersist(transitionEvent, state, reason);
-    if (["blocked", "complete", "budget_limited", "evaluator_error"].includes(status) && this.context) {
+    if (["blocked", "complete", "archived", "budget_limited", "evaluator_error"].includes(status) && this.context) {
       const message = formatTerminalTransition(state);
       if (this.context.hasUI) {
         const level = status === "complete" ? "info" : status === "evaluator_error" ? "error" : "warning";

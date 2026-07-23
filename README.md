@@ -48,8 +48,8 @@ The project must be trusted before Pi loads project-local extensions or `pi-let`
 /goal edit                        edit the contract as JSON (TUI/RPC UI only)
 /goal pause                       stop autonomous continuation
 /goal resume                      reactivate and start one worker turn
+/goal archive                     stop and archive the current goal
 /goal clear                       append a clear tombstone on this branch
-/goal budget <turns>              set the total settled-iteration limit
 /goal judge same                  use the active model in a fresh judge context
 /goal judge <provider>/<model>    use another configured model
 ```
@@ -61,7 +61,7 @@ When a user explicitly says to set, create, or save something as a goal (for exa
 ### Non-interactive creation
 
 ```bash
-pi -p "/goal --turns 20 \
+pi -p "/goal \
   --criterion 'All authentication tests pass' \
   --constraint 'Do not change the public API' \
   --verify 'npm test -- test/auth' \
@@ -72,8 +72,6 @@ pi -p "/goal --turns 20 \
 Creation options:
 
 ```text
---turns N                settled worker-run budget (default 20)
---tokens N               cumulative worker input/output token budget
 --criterion TEXT         repeatable completion criterion
 --constraint TEXT        repeatable constraint
 --verify COMMAND         repeatable user-approved verifier
@@ -128,7 +126,7 @@ Verifier `cwd` is optional and must resolve inside the project root. Symlink esc
 
 ### `goal_set`
 
-Creates or replaces the branch goal only in response to explicit goal-setting language in the user's current message. It accepts an objective, optional completion criteria and constraints, a settled-iteration limit, and an optional token budget. Omitted criteria default to the objective.
+Creates or replaces the branch goal only in response to explicit goal-setting language in the user's current message. It accepts an objective and optional completion criteria and constraints. Goals continue without iteration or token budgets until completed, blocked, paused, or archived. Omitted criteria default to the objective.
 
 `goal_set` deliberately cannot configure verification commands: model-generated commands are not user-approved verifiers. Add approved verifiers with `/goal` creation options or `/goal edit`.
 
@@ -136,7 +134,7 @@ The invoking model run is not aborted. It becomes the first active goal run, and
 
 ### `goal_get`
 
-Returns the active contract, state, limits, verification results, and latest verdict.
+Returns the active contract, state, verification results, and latest verdict.
 
 ### `goal_complete`
 
@@ -199,24 +197,18 @@ Lifecycle behavior:
 | `session_compact` | refresh UI only |
 | `session_shutdown` | invalidate generations, abort evaluation, and clear UI |
 
-## Limits and failure states
+## Failure states
 
-Default limits are 20 settled runs and three materially repeated cycles. Progress uses tool/evidence fingerprints, verifier changes, verdict changes, and normalized response similarity.
+Goals have no iteration or token budgets. Progress uses tool/evidence fingerprints, verifier changes, verdict changes, and normalized response similarity.
 
 Terminal/non-active states:
 
 - `paused` — explicit user pause or safe restoration
-- `blocked` — confirmed external blocker or repeated no-progress loop
+- `archived` — explicitly archived by the user
+- `blocked` — confirmed external blocker or judge blocker
 - `complete` — checks passed and judge approved
-- `budget_limited` — turn or token budget reached
 - `evaluator_error` — verifier execution, auth, network, cancellation, malformed output, or judge failure
 
-Increase a total turn limit beyond the current iteration count, then resume:
-
-```text
-/goal budget 40
-/goal resume
-```
 
 ## Print and JSON modes
 
@@ -235,7 +227,7 @@ npm test
 npm pack --dry-run
 ```
 
-The deterministic suite covers contract security, branch restoration, scheduling, pending-message priority, stale generations, budgets, no-progress handling, verifier failure, strict judge parsing, completion authority, lifecycle prompt injection, pause, tree restoration, and non-interactive behavior. Live provider calls are not used by tests.
+The deterministic suite covers contract security, branch restoration, scheduling, pending-message priority, stale generations, unbounded continuation, verifier failure, strict judge parsing, completion authority, lifecycle prompt injection, pause, archive, tree restoration, and non-interactive behavior. Live provider calls are not used by tests.
 
 ## Security notes
 

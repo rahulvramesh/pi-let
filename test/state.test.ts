@@ -11,14 +11,12 @@ const contract = {
 
 describe("goal state", () => {
   it("creates an active bounded state", () => {
-    const state = createGoalState(contract, { goalId: "g", maxIterations: 7, tokenBudget: 500, now: 10 });
+    const state = createGoalState(contract, { goalId: "g", now: 10 });
     expect(state).toMatchObject({
       schemaVersion: 1,
       goalId: "g",
       status: "active",
       iterationCount: 0,
-      maxIterations: 7,
-      tokenBudget: 500,
       judge: { mode: "same" },
     });
     expect(totalGoalTokens(state)).toBe(0);

@@ -19,6 +19,7 @@ export type GoalSnapshotEvent =
   | "judge_approved"
   | "complete"
   | "blocked"
+  | "archived"
   | "budget_limited"
   | "evaluator_error";
 
@@ -36,6 +37,7 @@ const GOAL_SNAPSHOT_EVENTS: ReadonlySet<GoalSnapshotEvent> = new Set([
   "judge_approved",
   "complete",
   "blocked",
+  "archived",
   "budget_limited",
   "evaluator_error",
 ]);

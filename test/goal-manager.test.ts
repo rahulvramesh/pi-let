@@ -45,6 +45,16 @@ describe("goal manager transitions", () => {
     expect(manager.getGoal()).toMatchObject({ goalId: "persisted", status: "paused" });
   });
 
+  it("archives a goal and prevents resuming it", async () => {
+    const h = createFakePiHarness();
+    const ctx = h.makeContext();
+    const manager = new GoalManager(h.pi);
+    manager.create(contract, {}, ctx);
+    manager.archive(ctx);
+    expect(manager.getGoal()?.status).toBe("archived");
+    expect(await manager.resume(ctx)).toBe(false);
+  });
+
   it("clear invalidates generations and writes a branch tombstone", () => {
     const h = createFakePiHarness();
     const ctx = h.makeContext();

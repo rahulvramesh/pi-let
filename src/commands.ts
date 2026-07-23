@@ -3,15 +3,6 @@ import { parseGoalCreation, validateGoalContract, contractToEditableJson } from 
 import type { GoalManager } from "./goal-manager.js";
 import { formatGoalReport } from "./ui.js";
 
-function parseBudget(value: string): number {
-  if (!/^\d+$/.test(value)) throw new Error("Budget must be a positive integer");
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 10_000) {
-    throw new Error("Budget must be between 1 and 10000 turns");
-  }
-  return parsed;
-}
-
 function commandError(manager: GoalManager, ctx: Parameters<typeof manager.report>[0], error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   if (ctx.hasUI) ctx.ui.notify(message, "error");
@@ -22,7 +13,7 @@ export function registerGoalCommand(pi: ExtensionAPI, manager: GoalManager): voi
   pi.registerCommand("goal", {
     description: "Create or manage a persistent autonomous goal",
     getArgumentCompletions(prefix) {
-      const options = ["status", "edit", "pause", "resume", "clear", "budget ", "judge same", "judge "];
+      const options = ["status", "edit", "pause", "resume", "archive", "clear", "judge same", "judge "];
       const matches = options.filter((option) => option.startsWith(prefix)).map((value) => ({ value, label: value }));
       return matches.length ? matches : null;
     },
@@ -46,8 +37,17 @@ export function registerGoalCommand(pi: ExtensionAPI, manager: GoalManager): voi
         if (args === "resume") {
           const goal = manager.getGoal();
           if (!goal) throw new Error("No goal exists on the current branch");
-          if (goal.status === "complete") throw new Error("A completed goal cannot be resumed; create a replacement goal instead");
+          if (goal.status === "complete" || goal.status === "archived") {
+            throw new Error("An archived/completed goal cannot be resumed; create a replacement goal instead");
+          }
           await manager.resume(ctx);
+          return;
+        }
+
+        if (args === "archive") {
+          if (!manager.getGoal()) throw new Error("No goal exists on the current branch");
+          manager.archive(ctx);
+          manager.report(ctx, "Goal archived on the current branch.");
           return;
         }
 
@@ -68,15 +68,6 @@ export function registerGoalCommand(pi: ExtensionAPI, manager: GoalManager): voi
           manager.updateContract(contract, ctx);
           if (wasActive) await manager.scheduleInitial(ctx);
           manager.report(ctx, "Goal contract updated.");
-          return;
-        }
-
-        if (args.startsWith("budget ")) {
-          const budget = parseBudget(args.slice("budget ".length).trim());
-          const wasActive = manager.getGoal()?.status === "active";
-          manager.updateBudget(budget, ctx);
-          if (wasActive && manager.getGoal()?.status === "active") await manager.scheduleInitial(ctx);
-          manager.report(ctx, `Goal iteration budget set to ${budget}.`);
           return;
         }
 
@@ -102,14 +93,7 @@ export function registerGoalCommand(pi: ExtensionAPI, manager: GoalManager): voi
         }
 
         const creation = parseGoalCreation(args);
-        manager.create(
-          creation.contract,
-          {
-            maxIterations: creation.maxIterations,
-            ...(creation.tokenBudget === undefined ? {} : { tokenBudget: creation.tokenBudget }),
-          },
-          ctx,
-        );
+        manager.create(creation.contract, {}, ctx);
         await manager.scheduleInitial(ctx);
       } catch (error) {
         commandError(manager, ctx, error);

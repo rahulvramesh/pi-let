@@ -14,7 +14,7 @@ function shortObjective(objective: string, max = 80): string {
 export function statusText(goal: GoalState, evaluating = false): string {
   if (evaluating) return "Goal: evaluating completion";
   const base = `Goal: ${goal.status}`;
-  if (goal.status === "active") return `${base} · turn ${goal.iterationCount}/${goal.maxIterations}`;
+  if (goal.status === "active") return `${base} · turn ${goal.iterationCount}`;
   if (goal.status === "blocked" && goal.statusReason) return `${base} · ${shortObjective(goal.statusReason, 50)}`;
   return base;
 }
@@ -38,10 +38,8 @@ export function formatGoalReport(goal: GoalState | null): string {
   const lines = [
     `Goal: ${goal.status}`,
     `Objective: ${goal.contract.objective}`,
-    `Iterations: ${goal.iterationCount}/${goal.maxIterations}`,
-    `Tokens: ${goal.cumulativeInputTokens + goal.cumulativeOutputTokens}${
-      goal.tokenBudget === undefined ? "" : `/${goal.tokenBudget}`
-    }`,
+    `Iterations: ${goal.iterationCount}`,
+    `Tokens used: ${goal.cumulativeInputTokens + goal.cumulativeOutputTokens}`,
     `Judge: ${goal.judge.mode === "same" ? "same model (fresh context)" : `${goal.judge.provider}/${goal.judge.model}`}`,
     `Criteria: ${goal.contract.criteria.length}`,
     `Verifiers: ${goal.contract.verification.length}`,
@@ -79,9 +77,7 @@ export function formatTerminalTransition(goal: GoalState): string {
       ...failed.map((result) => `- ${[result.executable, ...result.args].join(" ")}: exit ${result.exitCode ?? "none"}`),
     );
   }
-  if (goal.status === "budget_limited") {
-    lines.push("Increase the total budget and resume with:", `/goal budget ${Math.max(goal.maxIterations + 20, goal.iterationCount + 20)}`, "/goal resume");
-  } else if (goal.status === "evaluator_error") {
+  if (goal.status === "evaluator_error") {
     lines.push("Fix the evaluator/verifier configuration, then run /goal resume.");
   }
   return lines.join("\n");

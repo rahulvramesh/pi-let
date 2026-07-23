@@ -15,8 +15,6 @@ export interface GoalContract {
 
 export interface ParsedGoalCreation {
   contract: GoalContract;
-  maxIterations: number;
-  tokenBudget?: number;
 }
 
 const SHELL_INTERPRETERS = new Set(["sh", "bash", "zsh", "dash", "fish", "cmd", "cmd.exe", "powershell", "pwsh"]);
@@ -192,8 +190,6 @@ export function validateGoalContract(value: unknown): GoalContract {
 
 export function parseGoalCreation(args: string): ParsedGoalCreation {
   const tokens = tokenizeShellLike(args);
-  let maxIterations = 20;
-  let tokenBudget: number | undefined;
   let verifierTimeout = 120_000;
   const criteria: string[] = [];
   const constraints: string[] = [];
@@ -220,13 +216,7 @@ export function parseGoalCreation(args: string): ParsedGoalCreation {
     };
 
     switch (token) {
-      case "--turns":
-      case "--budget":
-        maxIterations = parsePositiveInteger(next(), token, 10_000);
-        break;
-      case "--tokens":
-        tokenBudget = parsePositiveInteger(next(), token, 1_000_000_000);
-        break;
+
       case "--timeout":
         verifierTimeout = parsePositiveInteger(next(), token, 30 * 60_000);
         if (verifierTimeout < 100) throw new Error("--timeout must be at least 100ms");
@@ -279,8 +269,6 @@ export function parseGoalCreation(args: string): ParsedGoalCreation {
       constraints,
       verification,
     }),
-    maxIterations,
-    ...(tokenBudget === undefined ? {} : { tokenBudget }),
   };
 }
 

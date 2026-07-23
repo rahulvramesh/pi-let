@@ -6,6 +6,7 @@ export type GoalStatus =
   | "paused"
   | "blocked"
   | "complete"
+  | "archived"
   | "budget_limited"
   | "evaluator_error";
 
@@ -50,7 +51,8 @@ export interface GoalState {
   status: GoalStatus;
   statusReason?: string;
   iterationCount: number;
-  maxIterations: number;
+  /** @deprecated Retained only to read older snapshots; never enforced. */
+  maxIterations?: number;
   maxNoProgressIterations: number;
   noProgressIterations: number;
   lastProgressFingerprint?: string;
@@ -58,6 +60,7 @@ export interface GoalState {
   lastNormalizedResponse?: string;
   cumulativeInputTokens: number;
   cumulativeOutputTokens: number;
+  /** @deprecated Retained only to read older snapshots; never enforced. */
   tokenBudget?: number;
   judge: { mode: "same" } | { mode: "model"; provider: string; model: string };
   createdAt: number;
@@ -133,11 +136,13 @@ export function createGoalState(contract: GoalContract, options: CreateGoalOptio
     contract: structuredClone(contract),
     status: "active",
     iterationCount: 0,
-    maxIterations: options.maxIterations ?? 20,
     maxNoProgressIterations: 3,
     noProgressIterations: 0,
     cumulativeInputTokens: 0,
     cumulativeOutputTokens: 0,
+    // Do not write legacy budget fields for new goals. They remain accepted
+    // in CreateGoalOptions only to avoid breaking older callers.
+    ...(options.maxIterations === undefined ? {} : { maxIterations: options.maxIterations }),
     ...(options.tokenBudget === undefined ? {} : { tokenBudget: options.tokenBudget }),
     judge: { mode: "same" },
     createdAt: now,
@@ -164,7 +169,7 @@ function isStringArray(value: unknown): value is string[] {
 export function isGoalState(value: unknown): value is GoalState {
   if (!value || typeof value !== "object") return false;
   const state = value as Partial<GoalState>;
-  const statuses: GoalStatus[] = ["active", "paused", "blocked", "complete", "budget_limited", "evaluator_error"];
+  const statuses: GoalStatus[] = ["active", "paused", "blocked", "complete", "archived", "budget_limited", "evaluator_error"];
   if (
     state.schemaVersion !== 1 ||
     typeof state.goalId !== "string" ||
@@ -179,8 +184,8 @@ export function isGoalState(value: unknown): value is GoalState {
     !statuses.includes(state.status as GoalStatus) ||
     !Number.isSafeInteger(state.iterationCount) ||
     (state.iterationCount ?? -1) < 0 ||
-    !Number.isSafeInteger(state.maxIterations) ||
-    (state.maxIterations ?? 0) < 1 ||
+    (state.maxIterations !== undefined &&
+      (!Number.isSafeInteger(state.maxIterations) || state.maxIterations < 1)) ||
     !Number.isSafeInteger(state.maxNoProgressIterations) ||
     (state.maxNoProgressIterations ?? 0) < 1 ||
     !Number.isSafeInteger(state.noProgressIterations) ||

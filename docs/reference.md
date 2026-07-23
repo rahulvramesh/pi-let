@@ -8,7 +8,7 @@ Useful functions include `parseGoalCreation`, `validateGoalContract`, `parseVeri
 
 ## LLM tools
 
-`goal_set` creates or replaces a persistent goal only for an explicit goal-setting request in the user's current message. Its parameters are `objective`, optional `criteria`, optional `constraints`, optional `maxIterations` (1–10,000), and optional `tokenBudget` (1–1,000,000,000). It does not expose verifier configuration. `goal_get`, `goal_complete`, and `goal_blocked` inspect, audit, and block active work respectively.
+`goal_set` creates or replaces a persistent goal only for an explicit goal-setting request in the user's current message. Its parameters are `objective`, optional `criteria`, and optional `constraints`. Goals are not iteration- or token-limited. It does not expose verifier configuration. `goal_get`, `goal_complete`, and `goal_blocked` inspect, audit, and block active work respectively.
 
 ## Persistent state
 
@@ -19,10 +19,10 @@ Useful functions include `parseGoalCreation`, `validateGoalContract`, `parseVeri
 | `goalId`, `revision` | UUID-like goal identity and contract/state revision. |
 | `contract` | Objective, criteria, constraints, approved verifiers. |
 | `status`, `statusReason` | Current lifecycle state and optional explanation. |
-| `iterationCount`, `maxIterations` | Settled runs completed and limit. |
+| `iterationCount` | Settled runs completed. |
 | `maxNoProgressIterations`, `noProgressIterations` | Repeat-cycle threshold and current count. |
 | progress fingerprints | Last combined evidence/response hashes and normalized response. |
-| cumulative token fields, `tokenBudget` | Total worker usage and optional ceiling. |
+| cumulative token fields | Total worker usage for observability; not a limit. |
 | `judge` | `{mode:"same"}` or `{mode:"model",provider,model}`. |
 | timestamps | Epoch milliseconds for creation and latest update. |
 | `lastVerdict`, `lastVerification`, `blocker` | Latest completion evidence and debounced blocker information. |
@@ -40,7 +40,7 @@ Runtime state is intentionally non-persistent: continuation/evaluator controls, 
 | `pi-let.goal.continue.v1` | Hidden initial/continuation message, carrying goal identity/revision/generation details. |
 | `pi-let.goal.report.v1` | JSON-mode status report event. |
 
-Snapshot events are `created`, `updated`, `paused`, `resumed`, `cleared`, `restored_paused`, `iteration`, `verifying`, `verifier_rejected`, `judge_rejected`, `judge_approved`, `complete`, `blocked`, `budget_limited`, and `evaluator_error`.
+Snapshot events are `created`, `updated`, `paused`, `resumed`, `cleared`, `restored_paused`, `iteration`, `verifying`, `verifier_rejected`, `judge_rejected`, `judge_approved`, `complete`, `blocked`, `archived`, and `evaluator_error`. Legacy `budget_limited` snapshots remain readable but are never produced for new work.
 
 ## User interface and output
 
@@ -52,4 +52,4 @@ In print mode, status and terminal messages are plain text and no dialog editor 
 {"type":"pi-let.goal.report.v1","message":"..."}
 ```
 
-A status report contains status, objective, iterations, total/optional budgeted tokens, judge selection, criterion/verifier counts, reason, latest verdict and gaps, and latest verifier pass/fail outcomes. Terminal reports include remaining judge gaps, failed verifier exit evidence, and recovery commands for budget and evaluator failures.
+A status report contains status, objective, iterations, total token usage, judge selection, criterion/verifier counts, reason, latest verdict and gaps, and latest verifier pass/fail outcomes. Terminal reports include remaining judge gaps and failed verifier exit evidence.

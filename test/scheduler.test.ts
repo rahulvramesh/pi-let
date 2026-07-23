@@ -97,25 +97,21 @@ describe("agent_settled continuation scheduler", () => {
     expect(f.goal?.iterationCount).toBe(0);
   });
 
-  it("stops exactly at the iteration budget", () => {
-    const f = fixture({ maxIterations: 1 });
+  it("continues without iteration or token budgets", () => {
+    const f = fixture({ maxIterations: 1, tokenBudget: 10, cumulativeInputTokens: 10 });
     f.scheduler.onAgentSettled(f.ctx);
     f.queue[0]?.();
-    expect(f.sends).toHaveLength(0);
-    expect(f.transitions[0]?.status).toBe("budget_limited");
+    expect(f.sends).toHaveLength(1);
+    expect(f.transitions).toHaveLength(0);
     expect(f.goal?.iterationCount).toBe(1);
   });
 
-  it("stops on token and no-progress limits", () => {
-    const token = fixture({ tokenBudget: 10, cumulativeInputTokens: 10 });
-    token.scheduler.onAgentSettled(token.ctx);
-    token.queue[0]?.();
-    expect(token.transitions[0]?.reason).toMatch(/Token budget/);
-
+  it("continues through repeated no-progress cycles", () => {
     const progress = fixture({ noProgressIterations: 3, maxNoProgressIterations: 3 });
     progress.scheduler.onAgentSettled(progress.ctx);
     progress.queue[0]?.();
-    expect(progress.transitions[0]?.status).toBe("blocked");
+    expect(progress.transitions).toHaveLength(0);
+    expect(progress.sends).toHaveLength(1);
   });
 
   it("starts one initial turn and latches it", () => {
@@ -128,16 +124,11 @@ describe("agent_settled continuation scheduler", () => {
     expect(f.transitions).toHaveLength(0);
   });
 
-  it("enforces budgets before an initial or resumed turn", () => {
-    const turns = fixture({ iterationCount: 2, maxIterations: 2 });
-    expect(turns.scheduler.scheduleInitial(turns.ctx)).toBe(false);
-    expect(turns.transitions[0]?.status).toBe("budget_limited");
-    expect(turns.sends).toHaveLength(0);
-
-    const tokens = fixture({ tokenBudget: 10, cumulativeInputTokens: 10 });
-    expect(tokens.scheduler.scheduleInitial(tokens.ctx)).toBe(false);
-    expect(tokens.transitions[0]?.reason).toMatch(/Token budget/);
-    expect(tokens.sends).toHaveLength(0);
+  it("does not enforce legacy budgets before an initial or resumed turn", () => {
+    const goal = fixture({ iterationCount: 2, maxIterations: 2, tokenBudget: 10, cumulativeInputTokens: 10 });
+    expect(goal.scheduler.scheduleInitial(goal.ctx)).toBe(true);
+    expect(goal.transitions).toHaveLength(0);
+    expect(goal.sends).toHaveLength(1);
   });
 
   it("pauses if scheduling never produces agent_start", () => {

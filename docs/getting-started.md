@@ -24,7 +24,7 @@ Pi extensions run with your user permissions. Review the package before installi
 
 ## Create a goal
 
-The shortest form makes the objective its sole initial criterion and uses the default 20 settled worker-turn budget:
+The shortest form makes the objective its sole initial criterion and runs without an iteration or token budget:
 
 ```text
 /goal Fix the flaky integration test
@@ -32,12 +32,12 @@ The shortest form makes the objective its sole initial criterion and uses the de
 
 Creation immediately replaces any goal on the current branch, persists the new state, and schedules one hidden follow-up worker turn if Pi is idle and has no pending messages. It does not open an interview or dialog.
 
-You can also use explicit natural language such as “set fixing the flaky integration test as a goal.” The LLM then calls `goal_set`; it must not infer goal intent from an ordinary task request. This tool supports criteria, constraints, and iteration/token budgets, but not verifier commands, which remain user-approved configuration.
+You can also use explicit natural language such as “set fixing the flaky integration test as a goal.” The LLM then calls `goal_set`; it must not infer goal intent from an ordinary task request. This tool supports criteria and constraints, but not verifier commands, which remain user-approved configuration.
 
 For a precise, non-interactive contract:
 
 ```text
-/goal --turns 30 --tokens 60000 \
+/goal \
   --criterion 'Authentication tests pass' \
   --criterion 'LegacyToken is absent from src/auth' \
   --constraint 'Do not change public request or response schemas' \
@@ -54,17 +54,16 @@ Quotes only split the command arguments; they are not evaluated by a shell. Read
 /goal              # show state
 /goal status       # same as above
 /goal pause        # abort an in-flight worker if necessary and stop continuations
-/goal resume       # activate a non-complete goal and queue one turn
-/goal budget 40    # change the total iteration limit
+/goal resume       # activate a non-complete, non-archived goal and queue one turn
+/goal archive      # stop and archive the current goal
 /goal clear        # remove this branch’s goal with a persisted tombstone
 ```
 
 `/goal pause` never resumes automatically. `/goal resume` clears the no-progress count and stored blocker, but preserves accumulated iterations and token usage. A completed goal cannot resume; create a replacement goal instead.
 
-A goal restored after session startup or branch navigation is paused for safety. Raise a budget above the current iteration count, if needed, then explicitly resume:
+A goal restored after session startup or branch navigation is paused for safety. Explicitly resume it when ready:
 
 ```text
-/goal budget 40
 /goal resume
 ```
 

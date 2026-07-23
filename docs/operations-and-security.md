@@ -4,15 +4,15 @@
 
 A goal is autonomous only while `active`. Status checks can schedule an active idle goal; all other scheduling is settled-turn driven. The system pauses restored active snapshots, avoids duplicate follow-ups, and gives user/pending messages priority.
 
-If a continuation cannot be sent, pi-let pauses the goal with the send error. A goal replacement, edit, judge/budget change, clear, pause, restore, or shutdown increments the runtime generation and aborts any in-flight evaluator. Late verifier/judge results are discarded when their captured id, revision, or generation no longer matches.
+If a continuation cannot be sent, pi-let pauses the goal with the send error. A goal replacement, edit, judge change, archive, clear, pause, restore, or shutdown increments the runtime generation and aborts any in-flight evaluator. Late verifier/judge results are discarded when their captured id, revision, or generation no longer matches.
 
 ### Recovering a non-active goal
 
 | State | What happened | Typical recovery |
 | --- | --- | --- |
 | `paused` | User action, restoration, or continuation-send failure. | Inspect status, address reason if needed, `/goal resume`. |
-| `blocked` | Required user action, repeated external blocker, judge blocker, or no-progress cycle. | Resolve the external issue; resume if appropriate. |
-| `budget_limited` | Total iterations or tokens hit. | Raise the iteration budget when applicable and resume; token budget requires replacing/editing the contract path that set it. |
+| `blocked` | Required user action, repeated external blocker, or judge blocker. | Resolve the external issue; resume if appropriate. |
+Goals have no budget-limited state for new work; legacy budget-limited snapshots are retained only for compatibility.
 | `evaluator_error` | Verification/judge/auth/network/schema/cancellation issue. | Fix trust, verifier configuration, model authentication, or connectivity, then resume. |
 | `complete` | Judge approved all evidence. | Create a replacement goal for new work. |
 

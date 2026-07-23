@@ -1,4 +1,4 @@
-import { totalGoalTokens, type GoalState, type GoalStatus, type RuntimeState } from "./state.js";
+import { type GoalState, type GoalStatus, type RuntimeState } from "./state.js";
 
 export interface SchedulerContext {
   isIdle(): boolean;
@@ -51,8 +51,6 @@ export class GoalScheduler {
       const latest = this.dependencies.getGoal();
       if (!latest || latest.status !== "active") return;
 
-      if (this.enforceLimits(latest)) return;
-
       // A user message, retry, compaction retry, or another extension's queued
       // work always wins. Its eventual agent_settled event can schedule us later.
       if (!ctx.isIdle() || ctx.hasPendingMessages()) return;
@@ -74,7 +72,6 @@ export class GoalScheduler {
     ) {
       return false;
     }
-    if (this.enforceLimits(goal)) return false;
     return this.send(goal, runtime.activeGeneration, true);
   }
 
@@ -89,31 +86,6 @@ export class GoalScheduler {
       runtime.continuationWatchdog = undefined;
     }
     runtime.continuationScheduled = false;
-  }
-
-  private enforceLimits(goal: GoalState): boolean {
-    if (goal.iterationCount >= goal.maxIterations) {
-      this.dependencies.transition(
-        "budget_limited",
-        `Iteration budget reached (${goal.iterationCount}/${goal.maxIterations})`,
-      );
-      return true;
-    }
-    if (goal.tokenBudget !== undefined && totalGoalTokens(goal) >= goal.tokenBudget) {
-      this.dependencies.transition(
-        "budget_limited",
-        `Token budget reached (${totalGoalTokens(goal)}/${goal.tokenBudget})`,
-      );
-      return true;
-    }
-    if (goal.noProgressIterations >= goal.maxNoProgressIterations) {
-      this.dependencies.transition(
-        "blocked",
-        `No material progress detected for ${goal.noProgressIterations} consecutive iterations`,
-      );
-      return true;
-    }
-    return false;
   }
 
   private send(goal: GoalState, generation: number, initial: boolean): boolean {
